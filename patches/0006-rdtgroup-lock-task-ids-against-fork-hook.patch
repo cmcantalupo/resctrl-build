@@ -1,0 +1,35 @@
+rdtgroup: serialize the tasks-file move with the fork hook
+
+The fork hook in compat/sched.c re-copies the parent's closid and rmid to a
+new child under tasklist_lock for write (compat/stubs.c: a private lock, as
+the kernel's is not exported). A tasks-file write sets closid and then rmid
+without that lock, so the hook could read one new and one old field.
+
+Hold tasklist_lock for read for the two stores. The IPI of
+update_task_closid_rmid() stays outside the lock.
+
+--- a/upstream/fs/resctrl/rdtgroup.c
++++ b/upstream/fs/resctrl/rdtgroup.c
+@@ -659,12 +659,22 @@
+ 		return -EINVAL;
+ 	}
+ 
++	/*
++	 * The fork hook in compat/sched.c copies the parent's closid and rmid
++	 * to the child under tasklist_lock for write. Hold it for read while
++	 * the two fields are updated, so that the hook never reads one new and
++	 * one old field. Drop it before update_task_closid_rmid(): that sends
++	 * an IPI, and a CPU that waits for the write lock does so with
++	 * interrupts disabled.
++	 */
++	read_lock(&tasklist_lock);
+ 	if (rdtgrp->type == RDTMON_GROUP)
+ 		resctrl_arch_set_closid_rmid(tsk, rdtgrp->mon.parent->closid,
+ 					     rdtgrp->mon.rmid);
+ 	else
+ 		resctrl_arch_set_closid_rmid(tsk, rdtgrp->closid,
+ 					     rdtgrp->mon.rmid);
++	read_unlock(&tasklist_lock);
+ 
+ 	/*
+ 	 * Ensure the task's closid and rmid are written before determining if

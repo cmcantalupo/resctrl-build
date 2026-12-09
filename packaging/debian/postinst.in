@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0
+set -e
+if [ "$1" = configure ]; then
+	depmod -a @KVER@
+fi
+#DEBHELPER#
+exit 0

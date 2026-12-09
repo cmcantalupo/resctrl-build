@@ -1,0 +1,25 @@
+# <path in linux tree>  <path under upstream/>
+fs/resctrl/rdtgroup.c                         fs/resctrl/rdtgroup.c
+fs/resctrl/ctrlmondata.c                      fs/resctrl/ctrlmondata.c
+fs/resctrl/monitor.c                          fs/resctrl/monitor.c
+fs/resctrl/internal.h                         fs/resctrl/internal.h
+fs/resctrl/monitor_trace.h                    fs/resctrl/monitor_trace.h
+arch/x86/kernel/cpu/resctrl/core.c            arch/x86/resctrl/core.c
+arch/x86/kernel/cpu/resctrl/ctrlmondata.c     arch/x86/resctrl/ctrlmondata.c
+arch/x86/kernel/cpu/resctrl/monitor.c         arch/x86/resctrl/monitor.c
+arch/x86/kernel/cpu/resctrl/rdtgroup.c        arch/x86/resctrl/rdtgroup.c
+arch/x86/kernel/cpu/resctrl/intel_aet.c       arch/x86/resctrl/intel_aet.c
+arch/x86/kernel/cpu/resctrl/internal.h        arch/x86/resctrl/internal.h
+include/linux/resctrl.h                       include/resctrl_compat/linux/resctrl.h
+include/linux/resctrl_types.h                 include/resctrl_compat/linux/resctrl_types.h
+arch/x86/include/asm/resctrl.h                include/resctrl_compat/asm/resctrl.h
+fs/kernfs/dir.c                               fs/kernfs/dir.c
+fs/kernfs/file.c                              fs/kernfs/file.c
+fs/kernfs/inode.c                             fs/kernfs/inode.c
+fs/kernfs/mount.c                             fs/kernfs/mount.c
+fs/kernfs/symlink.c                           fs/kernfs/symlink.c
+fs/kernfs/kernfs-internal.h                   fs/kernfs/kernfs-internal.h
+include/linux/kernfs.h                        include/resctrl_compat/linux/resctrl_compat_kernfs.h
+# Fallback headers: searched only after the kernel's own (-idirafter).
+include/linux/intel_pmt_features.h            ../compat/include/linux/intel_pmt_features.h
+include/linux/intel_vsec.h                    ../compat/include/linux/intel_vsec.h

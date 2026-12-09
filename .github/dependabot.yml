@@ -1,0 +1,11 @@
+# Docker is not listed: Dependabot can't follow ARG BASE_IMAGE into FROM;
+# base-image digests are refreshed with scripts/update-base-images.sh.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

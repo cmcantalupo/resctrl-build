@@ -1,0 +1,45 @@
+rdtgroup: register as a module-owned filesystem
+
+The type name is RESCTRL_COMPAT_FS_NAME, which compat/module.c frees by
+hiding the kernel's own "resctrl" type. The debugfs directory takes the
+module's name, since the kernel's resctrl keeps its own, and the filesystem
+must pin the module while mounted. The /sys/fs/resctrl mount point may
+already exist; compat/module.c creates it only when missing and removes only
+its own.
+
+--- a/upstream/fs/resctrl/rdtgroup.c
++++ b/upstream/fs/resctrl/rdtgroup.c
+@@ -3222,7 +3222,8 @@ static void rdt_kill_sb(struct super_block *sb)
+ }
+ 
+ static struct file_system_type rdt_fs_type = {
+-	.name			= "resctrl",
++	.owner			= THIS_MODULE,
++	.name			= RESCTRL_COMPAT_FS_NAME,
+ 	.init_fs_context	= rdt_init_fs_context,
+ 	.parameters		= rdt_fs_parameters,
+ 	.kill_sb		= rdt_kill_sb,
+@@ -4593,7 +4594,7 @@ int resctrl_init(void)
+ 	if (ret)
+ 		return ret;
+ 
+-	ret = sysfs_create_mount_point(fs_kobj, "resctrl");
++	ret = resctrl_compat_create_mount_point();
+ 	if (ret) {
+ 		resctrl_l3_mon_resource_exit();
+ 		return ret;
+@@ -4624,12 +4625,12 @@ int resctrl_init(void)
+ 	 * occur until the filesystem is mounted, but I do not know how to
+ 	 * tell lockdep that).
+ 	 */
+-	debugfs_resctrl = debugfs_create_dir("resctrl", NULL);
++	debugfs_resctrl = debugfs_create_dir(KBUILD_MODNAME, NULL);
+ 
+ 	return 0;
+ 
+ cleanup_mountpoint:
+-	sysfs_remove_mount_point(fs_kobj, "resctrl");
++	resctrl_compat_remove_mount_point();
+ 	resctrl_l3_mon_resource_exit();
+ 
+ 	return ret;

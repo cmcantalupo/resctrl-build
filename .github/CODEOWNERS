@@ -1,0 +1,26 @@
+# Every path has two owners, so an author is never the only possible reviewer.
+# The last matching pattern wins; keep the specific patterns after the general ones.
+
+# Runs in ring 0, or changes upstream kernel code
+/compat/            @cmcantalupo @jaywsk
+/patches/           @cmcantalupo @jaywsk
+/Kbuild             @cmcantalupo @jaywsk
+
+# Chooses and transforms the source compiled into the module
+/Makefile           @cmcantalupo @jaywsk
+/scripts/           @cmcantalupo @jaywsk
+
+# Scripts that run as root on the target at install time
+/packaging/         @cmcantalupo @jaywsk
+
+# Build environment and base images
+/docker/            @cmcantalupo @jaywsk
+/.dockerignore      @cmcantalupo @jaywsk
+
+# Workflow and planner that authorize code on the CI runners
+/.github/           @cmcantalupo @jaywsk
+/tests/ci/          @cmcantalupo @jaywsk
+
+# Reporting path and the review gate itself
+/SECURITY.md        @cmcantalupo @jaywsk
+/.github/CODEOWNERS @cmcantalupo @jaywsk

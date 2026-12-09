@@ -1,0 +1,22 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: resctrl-build
+Source: https://github.com/intel/resctrl-build
+
+Files: *
+Copyright: 2026 Intel Corporation
+License: GPL-2.0
+
+Files: upstream/*
+       compat/include/linux/cleanup.h
+       compat/include/linux/intel_pmt_features.h
+       compat/include/linux/intel_vsec.h
+Copyright: The Linux kernel contributors, as noted in each file
+License: GPL-2.0
+
+License: GPL-2.0
+ This program is free software; you can redistribute it and/or modify it
+ under the terms of the GNU General Public License version 2 as published by
+ the Free Software Foundation.
+ .
+ On Debian systems, the full text of the GNU General Public License version 2
+ can be found in /usr/share/common-licenses/GPL-2.

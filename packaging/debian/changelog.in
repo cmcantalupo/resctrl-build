@@ -1,0 +1,5 @@
+@SOURCE@ (@VERSION@-1) @DISTRIBUTION@; urgency=medium
+
+  * Build of resctrl-build @VERSION@, commit @COMMIT@, for Linux @KVER@.
+
+ -- @MAINTAINER@  @CHANGELOG_DATE@
