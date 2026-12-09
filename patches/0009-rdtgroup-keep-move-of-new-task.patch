@@ -1,0 +1,54 @@
+rdtgroup: keep a tasks-file move of a task that task_newtask has not seen
+
+copy_process() makes a new task visible (its PID, the fork event,
+cgroup.procs) before it fires task_newtask. The fork hook in compat/sched.c
+then copied the parent's closid and rmid over a tasks write that moved the
+task in between: the write reported success, and the task ran in its
+parent's group.
+
+Tell compat/sched.c about the move with resctrl_compat_task_moved(), under
+tasklist_lock for read with the two stores, so that the hook, which holds it
+for write, keeps the move. A task the hook has not seen is TASK_NEW, as
+wake_up_new_task() runs after the tracepoint. Such a task is set and recorded
+even when it is already in the group: the hook could still copy another
+group's IDs over it. resctrl_compat_task_reserve() (patch 0008) also
+reserves the record's slot, so recording it cannot fail.
+
+--- a/upstream/fs/resctrl/rdtgroup.c
++++ b/upstream/fs/resctrl/rdtgroup.c
+@@ -639,8 +639,12 @@ static bool task_in_rdtgroup(struct task
+ static int __rdtgroup_move_task(struct task_struct *tsk,
+ 				struct rdtgroup *rdtgrp)
+ {
+-	/* If the task is already in rdtgrp, no need to move the task. */
+-	if (task_in_rdtgroup(tsk, rdtgrp))
++	/*
++	 * If the task is already in rdtgrp, no need to move the task. A task
++	 * that task_newtask has not seen yet is moved anyway, so that the fork
++	 * hook in compat/sched.c keeps rdtgrp instead of copying the parent's.
++	 */
++	if (!resctrl_compat_task_is_new(tsk) && task_in_rdtgroup(tsk, rdtgrp))
+ 		return 0;
+ 
+ 	/*
+@@ -672,6 +676,7 @@ static int __rdtgroup_move_task(struct t
+ 	else
+ 		resctrl_arch_set_closid_rmid(tsk, rdtgrp->closid,
+ 					     rdtgrp->mon.rmid);
++	resctrl_compat_task_moved(tsk);
+ 	read_unlock(&tasklist_lock);
+ 
+ 	/*
+@@ -776,9 +781,9 @@ static int rdtgroup_move_task(pid_t pid,
+ 
+ 	ret = rdtgroup_task_write_permission(tsk, of);
+ 	/*
+-	 * With the task map, recording a task that has no entry yet needs
+-	 * memory. Reserve it here, where the write can still fail, so that
+-	 * the move below cannot silently not happen.
++	 * Recording a task that has no map entry yet, or the move of a new
++	 * task, needs memory. Reserve it here, where the write can still fail,
++	 * so that the move below cannot silently not happen.
+ 	 */
+ 	if (!ret && resctrl_compat_task_reserve(tsk)) {
+ 		rdt_last_cmd_puts("Out of memory recording the task's group\n");

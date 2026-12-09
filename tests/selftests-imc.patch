@@ -1,0 +1,52 @@
+Subject: [PATCH] selftests/resctrl: handle unnumbered uncore_imc PMUs safely
+
+num_of_imcs() advances past both "uncore_imc" and an assumed underscore.
+For a bare "uncore_imc" name this reads beyond the terminating NUL, making
+discovery depend on the bytes following the directory name.
+
+Match the prefix at the start of the name and advance only to its end.
+Accept a bare name or an underscore followed by a digit, retaining the
+exclusion of uncore_imc_free_running. The existing event parser still
+requires cas_count_read events and counts each matching event; a bare PMU
+is not assumed to contain exactly one counter.
+
+Local backport; not submitted upstream. The bug was also
+present in torvalds/linux af32da41b032 and linux-next aac26bee2287
+(where num_of_imcs() has been renamed to enumerate_imcs()).
+
+---
+diff --git a/tools/testing/selftests/resctrl/resctrl_val.c b/tools/testing/selftests/resctrl/resctrl_val.c
+--- a/tools/testing/selftests/resctrl/resctrl_val.c
++++ b/tools/testing/selftests/resctrl/resctrl_val.c
+@@ -244,25 +244,17 @@
+ 	dp = opendir(DYN_PMU_PATH);
+ 	if (dp) {
+ 		while ((ep = readdir(dp))) {
+-			temp = strstr(ep->d_name, UNCORE_IMC);
+-			if (!temp)
++			if (strncmp(ep->d_name, UNCORE_IMC, strlen(UNCORE_IMC)))
+ 				continue;
+ 
+ 			/*
+-			 * imc counters are named as "uncore_imc_<n>", hence
+-			 * increment the pointer to point to <n>. Note that
+-			 * sizeof(UNCORE_IMC) would count for null character as
+-			 * well and hence the last underscore character in
+-			 * uncore_imc'_' need not be counted.
++			 * PMUs are named "uncore_imc" or "uncore_imc_<n>".
++			 * Do not step past NUL for an unnumbered PMU. Exclude
++			 * other suffixes such as "_free_running".
+ 			 */
+-			temp = temp + sizeof(UNCORE_IMC);
++			temp = ep->d_name + strlen(UNCORE_IMC);
+ 
+-			/*
+-			 * Some directories under "DYN_PMU_PATH" could have
+-			 * names like "uncore_imc_free_running", hence, check if
+-			 * first character is a numerical digit or not.
+-			 */
+-			if (temp[0] >= '0' && temp[0] <= '9') {
++			if (!temp[0] || (temp[0] == '_' && temp[1] >= '0' && temp[1] <= '9')) {
+ 				sprintf(imc_dir, "%s/%s/", DYN_PMU_PATH,
+ 					ep->d_name);
+ 				ret = read_from_imc_dir(imc_dir, &count);

@@ -1,0 +1,35 @@
+rdtgroup: reserve the task map entry before moving a task
+
+With the XArray fallback, recording a task that has no entry yet allocates
+with GFP_ATOMIC, so the setter can fail, and it cannot report it: the
+tasks write would return success for a task that was not moved.
+
+rdtgroup_move_task() runs in process context, so reserve the entry there,
+with GFP_KERNEL, before the move, and fail the write with -ENOMEM (and an
+entry in last_cmd_status) if that is not possible. The later setter then
+stores into the reserved slot without allocating. Moving a task that
+already has an entry, and the rmdir path that moves tasks between groups,
+never allocate.
+
+With the kernel's own task fields resctrl_compat_task_reserve() is a
+constant 0. The reservation follows the permission check, so a write that
+may not move the task reserves nothing.
+
+--- a/upstream/fs/resctrl/rdtgroup.c
++++ b/upstream/fs/resctrl/rdtgroup.c
+@@ -767,6 +767,15 @@ static int rdtgroup_move_task(pid_t pid,
+ 	rcu_read_unlock();
+ 
+ 	ret = rdtgroup_task_write_permission(tsk, of);
++	/*
++	 * With the task map, recording a task that has no entry yet needs
++	 * memory. Reserve it here, where the write can still fail, so that
++	 * the move below cannot silently not happen.
++	 */
++	if (!ret && resctrl_compat_task_reserve(tsk)) {
++		rdt_last_cmd_puts("Out of memory recording the task's group\n");
++		ret = -ENOMEM;
++	}
+ 	if (!ret)
+ 		ret = __rdtgroup_move_task(tsk, rdtgrp);
+ 

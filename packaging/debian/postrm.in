@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0
+set -e
+if { [ "$1" = remove ] || [ "$1" = purge ]; } && [ -d @MODDIR@/@KVER@/kernel ]; then
+	depmod -a @KVER@ || true
+fi
+#DEBHELPER#
+exit 0

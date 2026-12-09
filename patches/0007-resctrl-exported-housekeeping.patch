@@ -1,0 +1,29 @@
+resctrl: use exported housekeeping masks when the nohz mask is private
+
+Keep the native nohz selector when the target exports its mask. Otherwise
+use Linux's configured tick housekeeping set, retaining the same domain,
+excluded-CPU and no-eligible-housekeeping fallback rules. This conservative
+selection may exclude a boot CPU that tick setup removed from nohz_full;
+it does not reconstruct private kernel state or add an isolation policy.
+
+---
+diff --git a/upstream/fs/resctrl/internal.h b/upstream/fs/resctrl/internal.h
+--- a/upstream/fs/resctrl/internal.h
++++ b/upstream/fs/resctrl/internal.h
+@@ -28,9 +28,16 @@
+ 
+ 	/* Try to find a CPU that isn't nohz_full to use in preference */
+ 	if (tick_nohz_full_enabled()) {
++#ifdef RESCTRL_COMPAT_USE_HOUSEKEEPING_MASK
++		for_each_cpu_and(cpu, mask,
++				 housekeeping_cpumask(RESCTRL_COMPAT_HK_TICK))
++			if ((int)cpu != exclude_cpu)
++				return cpu;
++#else
+ 		cpu = cpumask_any_andnot_but(mask, tick_nohz_full_mask, exclude_cpu);
+ 		if (cpu < nr_cpu_ids)
+ 			return cpu;
++#endif
+ 	}
+ 
+ 	return cpumask_any_but(mask, exclude_cpu);

@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-2.0
+# SPDX-FileCopyrightText: Copyright (C) 2026 Intel Corporation
+#
+# Licensing for tracked files that carry no SPDX header of their own.
+# See https://reuse.software/spec-3.3/#reusetoml
+
+version = 1
+
+[[annotations]]
+path = [
+    "**/*.md",
+    ".gitignore",
+    "AUTHORS",
+    "packaging/debian/changelog.in",
+    "packaging/debian/control.in",
+    "packaging/debian/copyright",
+    "packaging/debian/docs",
+    "packaging/debian/source/format",
+    "scripts/manifest.txt",
+]
+SPDX-FileCopyrightText = "Copyright (C) 2026 Intel Corporation"
+SPDX-License-Identifier = "GPL-2.0"
+
+# Intel's copy of the Contributor Covenant 2.1. This table must follow the
+# "**/*.md" table above, because the last matching table wins.
+[[annotations]]
+path = "CODE_OF_CONDUCT.md"
+SPDX-FileCopyrightText = "Copyright Contributors to the Contributor Covenant project"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# Changes to Linux kernel files; the patched files keep their own notices.
+[[annotations]]
+path = [
+    "patches/**/*.patch",
+    "tests/*.patch",
+]
+SPDX-FileCopyrightText = "Copyright (C) 2026 Intel Corporation"
+SPDX-License-Identifier = "GPL-2.0"

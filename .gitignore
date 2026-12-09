@@ -1,0 +1,19 @@
+upstream/
+logs/
+*.o
+*.ko
+*.mod
+*.mod.c
+*.cmd
+*.order
+*.symvers
+.*.cmd
+__pycache__/
+.source-state.json*
+.source-sync.lock
+.source-stage.*/
+.cache/
+# make dist output, also when DIST_DIR is in the tree.
+resctrl-build-*.tar.gz*
+# docker build --output of docker/<label>/Dockerfile.
+/out/

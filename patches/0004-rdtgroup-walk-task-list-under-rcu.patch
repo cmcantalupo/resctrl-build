@@ -1,0 +1,24 @@
+rdtgroup: walk the task list under RCU
+
+tasklist_lock is not exported, so compat/stubs.c substitutes a private rwlock.
+That excludes no writer of the task list; the walk relies on RCU, which a
+held rwlock only implies while it disables preemption (not on PREEMPT_RT).
+
+--- a/upstream/fs/resctrl/rdtgroup.c
++++ b/upstream/fs/resctrl/rdtgroup.c
+@@ -3023,6 +3023,7 @@ static void rdt_move_group_tasks(struct rdtgroup *from, struct rdtgroup *to,
+ {
+ 	struct task_struct *p, *t;
+ 
++	rcu_read_lock();
+ 	read_lock(&tasklist_lock);
+ 	for_each_process_thread(p, t) {
+ 		if (!from || is_closid_match(t, from) ||
+@@ -3050,6 +3051,7 @@ static void rdt_move_group_tasks(struct rdtgroup *from, struct rdtgroup *to,
+ 		}
+ 	}
+ 	read_unlock(&tasklist_lock);
++	rcu_read_unlock();
+ }
+ 
+ static void free_all_child_rdtgrp(struct rdtgroup *rdtgrp)

@@ -1,0 +1,17 @@
+intel_vsec: declare the discovery functions for the PCI DVSEC path
+
+Without the PMT feature-group API, compat/pmt_dvsec.c defines them
+(renamed by compat/prelude.h) whether or not the kernel was built with
+CONFIG_INTEL_PMT_TELEMETRY, so the inline fallbacks must not be used.
+
+--- a/compat/include/linux/intel_vsec.h
++++ b/compat/include/linux/intel_vsec.h
+@@ -241,7 +241,7 @@ static inline struct oobmsm_plat_info *intel_vsec_get_mapping(struct pci_dev *pd
+ }
+ #endif
+ 
+-#if IS_ENABLED(CONFIG_INTEL_PMT_TELEMETRY)
++#if IS_ENABLED(CONFIG_INTEL_PMT_TELEMETRY) || !defined(RESCTRL_COMPAT_HAVE_PMT_FEATURE_API)
+ struct pmt_feature_group *
+ intel_pmt_get_regions_by_feature(enum pmt_feature_id id);
+ 

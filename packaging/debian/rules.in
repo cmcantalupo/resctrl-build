@@ -1,0 +1,23 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-2.0
+# packaging/build-package.sh fills in the @...@ values for one kernel release.
+MODULE := debian/@NAME@@MODDIR@/@KVER@/extra/@MODNAME@.ko
+JOBS := $(patsubst parallel=%,-j%,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
+
+%:
+	dh $@
+
+override_dh_auto_clean:
+override_dh_auto_configure:
+override_dh_auto_test:
+override_dh_dwz:
+
+override_dh_auto_build:
+	$(MAKE) $(JOBS) KDIR=@KDIR@ AUTO_SYNC=0 PYTHON=python3 RESCTRL_MODNAME=@MODNAME@
+
+override_dh_auto_install:
+	install -D -m 644 @MODNAME@.ko $(MODULE)
+	strip --strip-debug $(MODULE)
+
+# Already stripped; no dbgsym package for a single-kernel module.
+override_dh_strip:

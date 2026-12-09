@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: GPL-2.0
+# SLES and openSUSE Leap, named like a kernel module package (KMP).
+# packaging/build-package.sh fills in the @...@ values for one kernel release.
+%global debug_package %{nil}
+%global rb_version @VERSION@
+%global modname @MODNAME@
+%global kver @KVER@
+%global kdir @KDIR@
+%global moddir @MODDIR@
+
+Name:           @NAME@
+Version:        %{rb_version}_k@KVER_RPM@
+Release:        1
+Summary:        Upstream resctrl kernel module for Linux %{kver}
+License:        GPL-2.0-only
+Group:          System/Kernel
+URL:            https://github.com/intel/resctrl-build
+Source0:        @SOURCE@
+# The row's build record: kernel, kernfs source, compiler, image, commit.
+Source1:        BUILDINFO
+ExclusiveArch:  x86_64
+BuildRequires:  binutils
+BuildRequires:  gcc
+BuildRequires:  make
+BuildRequires:  python3
+BuildRequires:  @KERNEL_BUILDREQUIRES@
+Requires:       @KERNEL_REQUIRES@
+Requires(post): kmod
+Requires(postun): kmod
+# Lets zypper keep the package of each installed kernel, like the kernel itself.
+Provides:       multiversion(kernel)
+
+%description
+The upstream Linux resctrl filesystem, including Intel Application Energy
+Telemetry (AET) monitoring, built by resctrl-build as the out-of-tree module
+%{modname} for kernel %{kver}.
+Built from resctrl-build %{rb_version}, commit @COMMIT@.
+Installing this package does not load the module: loading replaces the
+kernel's resctrl filesystem type. The module is not signed. For Secure Boot,
+see https://github.com/intel/resctrl-build/blob/main/docs/usage.md#secure-boot
+
+%prep
+%setup -q -n resctrl-build-%{rb_version}
+cp %{SOURCE1} BUILDINFO
+
+%build
+make %{?_smp_mflags} KDIR=%{kdir} AUTO_SYNC=0 PYTHON=python3 RESCTRL_MODNAME=%{modname}
+
+%install
+install -D -m 644 %{modname}.ko %{buildroot}%{moddir}/%{kver}/updates/%{modname}.ko
+strip --strip-debug %{buildroot}%{moddir}/%{kver}/updates/%{modname}.ko
+# Versions of this multiversion package install side by side: no shared files.
+install -d %{buildroot}%{_docdir}/%{name}/%{kver}
+install -m 644 LICENSE README.md PROVENANCE BUILDINFO %{buildroot}%{_docdir}/%{name}/%{kver}/
+
+%post
+depmod -a %{kver} || :
+
+%postun
+if [ -d %{moddir}/%{kver}/kernel ]; then depmod -a %{kver} || :; fi
+
+%files
+%dir %{_docdir}/%{name}
+%dir %{_docdir}/%{name}/%{kver}
+%license %{_docdir}/%{name}/%{kver}/LICENSE
+%doc %{_docdir}/%{name}/%{kver}/README.md
+%doc %{_docdir}/%{name}/%{kver}/PROVENANCE
+%doc %{_docdir}/%{name}/%{kver}/BUILDINFO
+%dir %{moddir}/%{kver}/updates
+%{moddir}/%{kver}/updates/%{modname}.ko
+
+%changelog
+* @CHANGELOG_DATE@ @MAINTAINER@ - %{rb_version}-1
+- Build of resctrl-build %{rb_version} for Linux %{kver}

@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-2.0
+# docker/<label>/Dockerfile builds sync and build for their own kernel: leave
+# out the host's build state and output. Keep .git for packaging/version.sh.
+# Only paths that git ignores too, so that the copy is not dirty, and the
+# PROVENANCE of an extracted make dist tarball, which make dist regenerates.
+/out
+/.cache
+/upstream
+/PROVENANCE
+/logs
+/.source-state.json*
+/.source-sync.lock
+/.source-stage.*
+/resctrl-build-*.tar.gz*
+**/__pycache__
+**/*.o
+**/*.ko
+**/*.mod
+**/*.mod.c
+**/*.cmd
+**/*.order
+**/*.symvers

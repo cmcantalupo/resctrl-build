@@ -1,0 +1,20 @@
+rdtgroup: refuse to mount beside the kernel's resctrl
+
+Both would program IA32_PQR_ASSOC and the monitoring MSRs, and on kernels
+with task_struct::closid/rmid both use the same task fields. The module
+hides the kernel's resctrl type while loaded; this catches a mount of it
+that was already in progress when it was hidden.
+
+--- a/upstream/fs/resctrl/rdtgroup.c
++++ b/upstream/fs/resctrl/rdtgroup.c
+@@ -2808,6 +2808,10 @@ static int rdt_get_tree(struct fs_context *fc)
+ 	struct rdt_resource *r;
+ 	int ret;
+ 
++	ret = resctrl_compat_check_builtin_unmounted();
++	if (ret)
++		return ret;
++
+ 	DO_ONCE_SLEEPABLE(resctrl_arch_pre_mount);
+ 
+ 	cpus_read_lock();

@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: GPL-2.0
+name: Integration
+
+on:
+  # Use base-branch policy, never a PR-controlled workflow to authorize this host.
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+    # Release tags; the planner requires the tagged commit to be in main.
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-rc[1-9]', 'v[0-9]+.[0-9]+.[0-9]+-rc[1-9][0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # Let active builds finish their owned-container cleanup.
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Select integration checks
+    if: >-
+      github.event_name != 'pull_request_target' ||
+      (!github.event.pull_request.draft &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      tests: ${{ steps.changes.outputs.tests }}
+      builds: ${{ steps.changes.outputs.builds }}
+      packages: ${{ steps.changes.outputs.packages }}
+      build_matrix: ${{ steps.changes.outputs.build_matrix }}
+      package_matrix: ${{ steps.changes.outputs.package_matrix }}
+      ref: ${{ steps.changes.outputs.ref }}
+    steps:
+      # Only trusted base code handles event metadata.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+      - name: Select paths and authorize exact revision
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 tests/ci/changes.py
+
+  tests:
+    name: Integration unit tests
+    needs: plan
+    if: needs.plan.outputs.tests == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+          persist-credentials: false
+      - name: Integration unit tests
+        run: make test
+      - name: PMT fallback lookup
+        run: python3 tests/check-pmt-fallback.py
+
+  os_builds:
+    name: OS build (${{ matrix.os }}, ${{ matrix.fallback == 1 && 'forced fallback' || 'default' }})
+    needs: [plan, tests]
+    # A build-only change intentionally skips tests; that must not skip builds.
+    if: >-
+      always() && needs.plan.result == 'success' &&
+      needs.plan.outputs.builds == 'true' &&
+      (needs.tests.result == 'success' || needs.tests.result == 'skipped')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      # PRs: a subset of rows; otherwise every row with forced fallbacks.
+      matrix: ${{ fromJSON(needs.plan.outputs.build_matrix) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      BUILD_JOBS: '4'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+          persist-credentials: false
+      - name: Build distribution kernel module only
+        env:
+          MATRIX_OS: ${{ matrix.os }}
+          MATRIX_FALLBACK: ${{ matrix.fallback }}
+        run: bash tests/ci/build.sh "$MATRIX_OS" "$MATRIX_FALLBACK"
+      # Kept by build.sh when an attempt failed, also when its retry passed.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: build-logs-${{ matrix.os }}-${{ matrix.fallback }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/resctrl-build-logs
+          if-no-files-found: ignore
+          retention-days: 14
+
+  packages:
+    name: Packages (${{ matrix.os }})
+    needs: [plan, tests]
+    if: >-
+      always() && needs.plan.result == 'success' &&
+      needs.plan.outputs.packages == 'true' &&
+      (needs.tests.result == 'success' || needs.tests.result == 'skipped')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      # PRs: one row per packaging recipe; otherwise every row, default build.
+      matrix: ${{ fromJSON(needs.plan.outputs.package_matrix) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      BUILD_JOBS: '4'
+    steps:
+      # The package version needs the history and tags. The other jobs'
+      # single-commit checkouts share the workspace clone, and --unshallow did
+      # not reliably undo them, so packages get a full clone of their own.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+          persist-credentials: false
+          fetch-depth: 0
+          path: packages-src
+      - name: Build and install-test distribution packages
+        env:
+          MATRIX_OS: ${{ matrix.os }}
+        run: bash packages-src/tests/ci/build.sh "$MATRIX_OS" package
+      # Kept by build.sh when an attempt failed, also when its retry passed.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: build-logs-${{ matrix.os }}-package-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/resctrl-build-logs
+          if-no-files-found: ignore
+          retention-days: 14
+
+  result:
+    name: Integration result
+    needs: [plan, tests, os_builds, packages]
+    if: >-
+      always() &&
+      (github.event_name != 'pull_request_target' ||
+       (!github.event.pull_request.draft &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)))
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every selected job to succeed
+        env:
+          PLAN_RESULT: ${{ needs.plan.result }}
+          TESTS_REQUIRED: ${{ needs.plan.outputs.tests }}
+          BUILDS_REQUIRED: ${{ needs.plan.outputs.builds }}
+          TESTS_RESULT: ${{ needs.tests.result }}
+          BUILDS_RESULT: ${{ needs.os_builds.result }}
+          PACKAGES_REQUIRED: ${{ needs.plan.outputs.packages }}
+          PACKAGES_RESULT: ${{ needs.packages.result }}
+        run: |
+          [[ $PLAN_RESULT == success ]]
+          [[ $TESTS_REQUIRED == false || $TESTS_RESULT == success ]]
+          [[ $BUILDS_REQUIRED == false || $BUILDS_RESULT == success ]]
+          [[ $PACKAGES_REQUIRED == false || $PACKAGES_RESULT == success ]]
+          echo "Selected checks passed (tests=$TESTS_REQUIRED, OS builds=$BUILDS_REQUIRED, packages=$PACKAGES_REQUIRED)"

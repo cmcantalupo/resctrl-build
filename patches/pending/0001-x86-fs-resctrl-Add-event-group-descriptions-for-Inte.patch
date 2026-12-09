@@ -1,0 +1,111 @@
+From 50e5282df427830fcd810e553f0e355d9cccb3e2 Mon Sep 17 00:00:00 2001
+From: Tony Luck <tony.luck@intel.com>
+Date: Wed, 30 Sep 2026 10:15:54 -0700
+Subject: [PATCH] x86,fs/resctrl: Add event group descriptions for Intel
+ Diamond Rapids
+
+Intel Diamond Rapids exposes Application Energy Telemetry through two new PMT
+aggregator GUIDs: one covering the "energy" feature, and one covering the
+"perf" feature, both documented in the Intel-PMT XML repository at
+https://github.com/intel/Intel-PMT
+
+The "perf" aggregator references two events not previously enumerated by
+resctrl: retired instructions (INST_RETIRED), and a count of unhalted core
+clock cycles perceived by hardware as contributing to instruction execution
+(PCNT).
+
+Add definitions for both aggregators, and add the two new events to the
+resctrl filesystem so they can be exposed to user space.
+
+Signed-off-by: Tony Luck <tony.luck@intel.com>
+Signed-off-by: Borislav Petkov (AMD) <bp@alien8.de>
+Reviewed-by: Reinette Chatre <reinette.chatre@intel.com>
+Link: https://patch.msgid.link/20260930171554.12794-1-tony.luck@intel.com
+---
+Backport notes (resctrl-build):
+Source: upstream commit 50e5282df427830fcd810e553f0e355d9cccb3e2 (v7.4-rc1).
+Only paths are adapted to the copied source tree; all diff hunks are
+unchanged. Remove when the default Linux baseline contains this change.
+
+ upstream/arch/x86/resctrl/intel_aet.c                 | 34 +++++++++++++++++++++++++
+ upstream/fs/resctrl/monitor.c                         |  2 ++
+ upstream/include/resctrl_compat/linux/resctrl_types.h |  2 ++
+ 3 files changed, 38 insertions(+)
+
+diff --git a/upstream/arch/x86/resctrl/intel_aet.c b/upstream/arch/x86/resctrl/intel_aet.c
+index c22c3cf5167d..66cd8c2c7a51 100644
+--- a/upstream/arch/x86/resctrl/intel_aet.c
++++ b/upstream/arch/x86/resctrl/intel_aet.c
+@@ -125,9 +125,43 @@ static struct event_group perf_0x26557651 = {
+ 	}
+ };
+ 
++/*
++ * Link: https://github.com/intel/Intel-PMT/blob/main/xml/DMR/OOBMSM/RMID-ENERGY/dmr_aggregator.xml
++ */
++static struct event_group energy_0x47903099 = {
++	.pfname		= "energy",
++	.guid		= 0x47903099,
++	.num_rmid	= 256,
++	.mmio_size	= XML_MMIO_SIZE(256, 2, 3),
++	.num_events	= 2,
++	.evts		= {
++		EVT(PMT_EVENT_ENERGY, 0, 18),
++		EVT(PMT_EVENT_ACTIVITY, 1, 18),
++	}
++};
++
++/*
++ * Link: https://github.com/intel/Intel-PMT/blob/main/xml/DMR/OOBMSM/RMID-PERF/dmr_aggregator.xml
++ */
++static struct event_group perf_0x1415910a = {
++	.pfname		= "perf",
++	.guid		= 0x1415910a,
++	.num_rmid	= 256,
++	.mmio_size	= XML_MMIO_SIZE(256, 4, 3),
++	.num_events	= 4,
++	.evts		= {
++		EVT(PMT_EVENT_UNHALTED_REF_CYCLES, 0, 0),
++		EVT(PMT_EVENT_UNHALTED_CORE_CYCLES, 1, 0),
++		EVT(PMT_EVENT_INST_RETIRED, 2, 0),
++		EVT(PMT_EVENT_PCNT, 3, 0),
++	}
++};
++
+ static struct event_group *known_event_groups[] = {
+ 	&energy_0x26696143,
++	&energy_0x47903099,
+ 	&perf_0x26557651,
++	&perf_0x1415910a,
+ };
+ 
+ #define for_each_event_group(_peg)						\
+diff --git a/upstream/fs/resctrl/monitor.c b/upstream/fs/resctrl/monitor.c
+index 73413cb128ea..04e4ea612b7c 100644
+--- a/upstream/fs/resctrl/monitor.c
++++ b/upstream/fs/resctrl/monitor.c
+@@ -1041,6 +1041,8 @@ struct mon_evt mon_event_all[QOS_NUM_EVENTS] = {
+ 	MON_EVENT(PMT_EVENT_AUTO_C6_RES,		"c6_res",		RDT_RESOURCE_PERF_PKG,	false),
+ 	MON_EVENT(PMT_EVENT_UNHALTED_REF_CYCLES,	"unhalted_ref_cycles",	RDT_RESOURCE_PERF_PKG,	false),
+ 	MON_EVENT(PMT_EVENT_UOPS_RETIRED,		"uops_retired",		RDT_RESOURCE_PERF_PKG,	false),
++	MON_EVENT(PMT_EVENT_INST_RETIRED,		"inst_retired",		RDT_RESOURCE_PERF_PKG,	false),
++	MON_EVENT(PMT_EVENT_PCNT,			"pcnt",			RDT_RESOURCE_PERF_PKG,	false),
+ };
+ 
+ bool resctrl_enable_mon_event(enum resctrl_event_id eventid, bool any_cpu,
+diff --git a/upstream/include/resctrl_compat/linux/resctrl_types.h b/upstream/include/resctrl_compat/linux/resctrl_types.h
+index a5f56faa18d2..e2e2cf3d9ff6 100644
+--- a/upstream/include/resctrl_compat/linux/resctrl_types.h
++++ b/upstream/include/resctrl_compat/linux/resctrl_types.h
+@@ -60,6 +60,8 @@ enum resctrl_event_id {
+ 	PMT_EVENT_AUTO_C6_RES,
+ 	PMT_EVENT_UNHALTED_REF_CYCLES,
+ 	PMT_EVENT_UOPS_RETIRED,
++	PMT_EVENT_INST_RETIRED,
++	PMT_EVENT_PCNT,
+ 
+ 	/* Must be the last */
+ 	QOS_NUM_EVENTS,
+-- 
+2.43.0
+
