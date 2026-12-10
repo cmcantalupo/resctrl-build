@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0
 # Usage: access.sh --user <name> [--buildinfo <file>] [<module.ko> | <module-name>]
-# Access and defaults test: V-01 to V-05 and V-16 of the SDL211 validation plan.
+# Access and defaults test: cases V-01 to V-05 and V-16 (see docs/testing.md).
 # Run on a reserved target as a user with passwordless sudo. <name> is an
 # account without sudo rights. The module loads with no parameters (insmod of
 # a .ko, else modprobe of the installed module, resctrl_compat by default),

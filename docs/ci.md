@@ -305,37 +305,30 @@ The only artifacts are the logs of a failed attempt (see
 
 The [Analysis workflow](../.github/workflows/analysis.yml) runs on every pull
 request, every push to `main`, every release tag and **Run workflow**. It
-uses no secret and never runs on `pull_request_target`. Each job is a check on its own: configure them as
-required in `main`'s ruleset, like **Integration result**.
+is strictly read-only, uses no secret and never runs on `pull_request_target`.
+Configure **ShellCheck** as required in `main`'s ruleset, like
+**Integration result**.
 
-| Job | Checks |
-|---|---|
-| ShellCheck | [tests/ci/shellcheck.sh](../tests/ci/shellcheck.sh): every tracked `*.sh` file and every file that starts with a `sh` or `bash` shebang, at every severity, with the repository's `.shellcheckrc` |
-| CodeQL (python) | The `security-extended` queries on the Python files |
-| CodeQL (actions) | The same on the workflows: untrusted checkouts, injection, permissions |
+| Check | Source | Checks |
+|---|---|---|
+| ShellCheck | [Analysis workflow](../.github/workflows/analysis.yml) | [tests/ci/shellcheck.sh](../tests/ci/shellcheck.sh): every tracked `*.sh` file and every file that starts with a `sh` or `bash` shebang, at every severity, with the repository's `.shellcheckrc` |
+| CodeQL | GitHub Code Scanning default setup | Managed at the repository/organization level |
 
-C and C++ are not analyzed here; Enterprise Coverity covers them (SDL417).
-
-CodeQL uploads its results to GitHub Code Scanning, so its job has the
-`security-events: write` permission and no other job has any write permission.
-The alerts are visible to the repository's writers (**Security**, **Code
-scanning**). A maintainer dismisses a false positive in Code Scanning with a
-reason; that is where later scans see it as flagged (SDL417). The `analyze`
-step uploads by default, also for a pull request from a fork: GitHub accepts
-the upload of a `pull_request` run, whose token is read-only, so a fork's
-results can reach Code Scanning. The CodeQL job restores no cache: both
-`dependency-caching` and `trap-caching` are off, because a job of the
-Integration workflow that runs a pull request's code could otherwise write one
-that this job restores. Two facts about the Integration workflow explain its
+CodeQL runs through GitHub Code Scanning's default setup rather than
+`analysis.yml`, because GitHub rejects SARIF uploads from custom CodeQL
+workflows while default setup is enabled. The alerts are visible to the
+repository's writers (**Security**, **Code scanning**). A maintainer dismisses
+a false positive in Code Scanning with a reason so later scans keep it marked.
+Two facts about the Integration workflow explain its
 alerts, and
 [test_ci_policy.py](../tests/unit/test_ci_policy.py) keeps them true: it
 restores no cache and downloads no artifact, and its planner authorizes the
 revision that the other jobs check out (see
 [Trust boundary](#trust-boundary)).
 
-To run them locally, use `bash tests/ci/shellcheck.sh`, and the CodeQL command
-line with the same suites (`codeql database create --language=python
---build-mode=none`, then `codeql database analyze`).
+To run ShellCheck locally, use `bash tests/ci/shellcheck.sh`. To run CodeQL
+locally on Python, use the CodeQL command line (`codeql database create
+--language=python --build-mode=none`, then `codeql database analyze`).
 
 ## Releases
 

@@ -464,7 +464,7 @@ ANALYSIS = ROOT / '.github/workflows/analysis.yml'
 
 
 class AnalysisPolicyTests(unittest.TestCase):
-    """docs/ci.md#static-analysis: CodeQL (Python, Actions) and ShellCheck, read-only, never a privileged trigger."""
+    """docs/ci.md#static-analysis: ShellCheck, read-only, never a privileged trigger; CodeQL uses default setup."""
 
     def setUp(self):
         self.workflow = ANALYSIS.read_text()
@@ -490,14 +490,12 @@ class AnalysisPolicyTests(unittest.TestCase):
         self.assert_block(self.top['permissions'], 'contents: read')
         policy = '\n'.join(line for line in self.workflow.splitlines() if not line.lstrip().startswith('#'))
         self.assertNotRegex(policy, r'(?i)pull_request_target|self-hosted|\bsecrets\b')
-        # Only the CodeQL job writes, and only its security events (Code Scanning).
-        self.assertEqual(re.findall(r'\bwrite\b', policy), ['write'])
+        self.assertNotRegex(policy, r'\bwrite\b')
         self.assertNotIn('permissions', self.jobs['shellcheck'])
-        self.assert_block(self.jobs['codeql']['permissions'],
-                          'actions: read\ncontents: read\nsecurity-events: write')
 
     def test_only_reviewed_jobs_on_hosted_images(self):
-        self.assertEqual(set(self.jobs), {'shellcheck', 'codeql'})
+        self.assertEqual(set(self.jobs), {'shellcheck'})
+        self.assertNotIn('codeql-action', self.workflow)
         for name, job in self.jobs.items():
             with self.subTest(job=name):
                 self.assertRegex(normalized(job['runs-on']), r'^ubuntu-\d\d\.\d\d$')
@@ -510,27 +508,6 @@ class AnalysisPolicyTests(unittest.TestCase):
             - name: ShellCheck every tracked shell script
               run: bash tests/ci/shellcheck.sh
         """)
-
-    def test_codeql_analyzes_python_and_actions_and_uploads_to_code_scanning(self):
-        job = self.jobs['codeql']
-        self.assert_block(mapping_blocks(job['strategy'], 6)['matrix'], 'language: [python, actions]')
-        # No query cache is restored (docs/ci.md#static-analysis), and the results upload.
-        self.assert_block(job['steps'], """
-            - uses: actions/checkout@PINNED
-              with:
-                persist-credentials: false
-            - uses: github/codeql-action/init@PINNED
-              with:
-                languages: ${{ matrix.language }}
-                build-mode: none
-                queries: security-extended
-                dependency-caching: false
-                trap-caching: false
-            - uses: github/codeql-action/analyze@PINNED
-              with:
-                category: /language:${{ matrix.language }}
-        """)
-        self.assertNotIn('c-cpp', self.workflow)
 
     def test_every_action_is_pinned_with_a_version_comment(self):
         for path in sorted((ROOT / '.github/workflows').iterdir()):
