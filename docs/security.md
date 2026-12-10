@@ -438,10 +438,10 @@ short:
   repository secrets, and every action is pinned to a full commit hash.
   [tests/unit/test_ci_policy.py](../tests/unit/test_ci_policy.py) enforces
   these for the workflow on `main`.
-- CodeQL (Python and the workflows) and ShellCheck run on every pull request
-  and push, in a workflow that is read-only and has no privileged trigger.
-  CodeQL uploads its results to Code Scanning, and only that job has a write
-  permission (`security-events`) ([Static analysis](ci.md#static-analysis)).
+- ShellCheck runs on every pull request and push in the read-only Analysis
+  workflow, with no write permissions and no privileged trigger. CodeQL runs
+  through GitHub Code Scanning's default setup, and its alerts go to Code
+  Scanning ([Static analysis](ci.md#static-analysis)).
 - Anyone with write access can run code on a hosted runner by pushing an
   edited workflow to a trigger that runs the pushed ref. An edited workflow
   can request write permissions or reference available secrets, subject to

@@ -162,8 +162,8 @@ Validation should match the change, not require hardware for every PR:
   secrets (see [CI and releases](docs/ci.md)). Do not move untrusted PR
   execution onto a self-hosted or hardware runner.
 - For shell or Python changes, run `bash tests/ci/shellcheck.sh`. The Analysis
-  workflow runs it, and CodeQL, whose alerts go to Code Scanning (see
-  [Static analysis](docs/ci.md#static-analysis)).
+  workflow runs ShellCheck, and GitHub Code Scanning default setup runs CodeQL
+  (see [Static analysis](docs/ci.md#static-analysis)).
 - For code/build changes, resynchronize and build with `W=1` against affected
   target kernels. Exercise `FORCE_TASK_MAP=1` or `FORCE_PMT_DVSEC=1` when changing
   those paths, and native paths where available. Report warnings, including
